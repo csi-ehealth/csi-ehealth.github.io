@@ -47,7 +47,7 @@ ec2/update/nginx/sites-enabled/default:
 UFF_HOST = uff
 CMS_DIR = ./cms
 SYSTEMD_DIR = ./cms/configs/systemd
-PROJECT_REMOTE_SETA_HOME=/home/seta
+PROJECT_REMOTE_HOME = /home/tespanha
 PROJECT_REMOTE_PATH = ~/ehealth
 PROJECT_REMOTE_CMS_PATH = $(PROJECT_REMOTE_PATH)/cms
 PROJECT_REMOTE_SYSTEMD_CONFIG_PATH = /etc/systemd/system/pocketbase.service
@@ -71,7 +71,7 @@ cms/remote/uff/update-all:
 
 # Iniciar o PocketBase remotamente de forma não resiliente
 cms/remote/uff/start:
-	ssh $(UFF_HOST) "$(PROJECT_REMOTE_CMS_PATH)/pocketbase serve --http='0.0.0.0:8090'"
+	ssh $(UFF_HOST) "$(PROJECT_REMOTE_CMS_PATH)/pocketbase serve --http='0.0.0.0:8001'"
 
 # Configurar o PocketBase como um serviço do systemd
 cms/remote/uff/systemd/update:
@@ -91,4 +91,50 @@ cms/remote/uff/systemd/logs:
 	ssh $(UFF_HOST) "sudo journalctl -u pocketbase -f"
 
 cms/remote/uff/tunnel:
-	ssh -L 8090:192.168.1.67:8090 uff-jumpbox
+	ssh -N -L 8001:localhost:8001 $(UFF_HOST)
+
+
+# ---- Alternativa ao systemd, sem sudo: PocketBase mantido de pé pelo cron do usuário ----
+# Usa o mesmo servidor ($(UFF_HOST)) e pasta ($(PROJECT_REMOTE_CMS_PATH)) dos comandos acima.
+# Script usado no servidor: cms/configs/cron/pocketbase.sh
+# Não use junto com o systemd: os dois disputam a porta 8001.
+REMOTE_PB_SCRIPT = $(PROJECT_REMOTE_CMS_PATH)/pocketbase.sh
+
+.PHONY: cms/remote/uff/cron/install cms/remote/uff/cron/uninstall cms/remote/uff/cron/start cms/remote/uff/cron/stop cms/remote/uff/cron/restart cms/remote/uff/cron/status cms/remote/uff/cron/logs cms/remote/uff/cron/deploy
+
+# Envia o script, instala o cron (a cada minuto e no boot) e sobe o CMS
+cms/remote/uff/cron/install:
+	scp ./cms/configs/cron/pocketbase.sh $(UFF_HOST):$(PROJECT_REMOTE_CMS_PATH)/
+	ssh $(UFF_HOST) "chmod +x $(REMOTE_PB_SCRIPT) && $(REMOTE_PB_SCRIPT) install-cron && $(REMOTE_PB_SCRIPT) start"
+
+cms/remote/uff/cron/uninstall:
+	ssh $(UFF_HOST) "$(REMOTE_PB_SCRIPT) uninstall-cron && $(REMOTE_PB_SCRIPT) stop"
+
+cms/remote/uff/cron/start:
+	ssh $(UFF_HOST) "$(REMOTE_PB_SCRIPT) start"
+
+cms/remote/uff/cron/stop:
+	ssh $(UFF_HOST) "$(REMOTE_PB_SCRIPT) stop"
+
+cms/remote/uff/cron/restart:
+	ssh $(UFF_HOST) "$(REMOTE_PB_SCRIPT) restart"
+
+cms/remote/uff/cron/status:
+	ssh $(UFF_HOST) "$(REMOTE_PB_SCRIPT) status"
+
+cms/remote/uff/cron/logs:
+	ssh $(UFF_HOST) "tail -f $(PROJECT_REMOTE_CMS_PATH)/pocketbase.log"
+
+# Para o CMS (e o cron, para ele não religar no meio), roda o update-all e sobe de novo
+cms/remote/uff/cron/deploy:
+	-$(MAKE) --no-print-directory cms/remote/uff/cron/uninstall
+	$(MAKE) --no-print-directory cms/remote/uff/update-all
+	$(MAKE) --no-print-directory cms/remote/uff/cron/install
+
+# ---- Site: o PocketBase serve os arquivos estáticos da pasta pb_public (mesma porta do CMS) ----
+.PHONY: cms/remote/uff/site/update
+
+# Envia o site para ~/ehealth/cms/pb_public. Público: http://200.156.91.194:4040/index.html
+cms/remote/uff/site/update:
+	ssh $(UFF_HOST) "mkdir -p $(PROJECT_REMOTE_CMS_PATH)/pb_public"
+	scp -r ./*.html ./js ./style $(UFF_HOST):$(PROJECT_REMOTE_CMS_PATH)/pb_public/

@@ -8,7 +8,7 @@ echo -e "${GREEN}===> Iniciando deploy do PocketBase...${NC}"
 
 # Caminhos
 SERVICE_FILE="/etc/systemd/system/pocketbase.service"
-TEMP_FILE="/home/seta/pocketbase.service"
+TEMP_FILE="/home/tespanha/pocketbase.service"
 
 # Verifica se o arquivo foi enviado para a home
 if [ ! -f "$TEMP_FILE" ]; then

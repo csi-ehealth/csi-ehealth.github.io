@@ -1,8 +1,16 @@
 import PocketBase from 'https://cdn.jsdelivr.net/npm/pocketbase@0.21.5/+esm';
 
-// Rodando local usa o CMS local; senão, o de produção
-const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-export const pb = new PocketBase(isLocal ? 'http://127.0.0.1:8090' : 'https://ehealth-uff.duckdns.org/');
+// Qual CMS usar, conforme de onde o site foi aberto:
+// - make local (porta 8000): CMS local
+// - GitHub Pages: CMS de produção
+// - servido pelo próprio PocketBase (pb_public no servidor ou via tunnel): o mesmo endereço do site
+const { hostname, port, origin } = window.location;
+const isLocalDev = ['localhost', '127.0.0.1'].includes(hostname) && port === '8000';
+const isGithubPages = hostname.endsWith('github.io');
+const cmsUrl = isLocalDev ? 'http://127.0.0.1:8090'
+  : isGithubPages ? 'https://ehealth-uff.duckdns.org/'
+  : origin;
+export const pb = new PocketBase(cmsUrl);
 
 const defaultLoadCMSDataOnHtml = (records) => {
   const contentDiv = document.getElementById('content');

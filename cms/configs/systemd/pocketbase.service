@@ -7,10 +7,10 @@ After=network.target
 
 [Service]
 Type=simple
-User=seta
-Group=seta
-WorkingDirectory=/home/seta
-ExecStart=/home/seta/ehealth/cms/pocketbase serve --http='0.0.0.0:8090'
+User=tespanha
+Group=tespanha
+WorkingDirectory=/home/tespanha
+ExecStart=/home/tespanha/ehealth/cms/pocketbase serve --http='0.0.0.0:8001'
 Restart=always
 RestartSec=5
 

@@ -27,7 +27,7 @@ make cms/local/superuser EMAIL=voce@email.com PASSWORD=suasenha123
 
 Passo a passo:
 1. Explicar o que é cada ferramenta utilizada aqui
-2. Configurar ssh para utilizar jumpbox automaticamente
+2. Configurar alias ssh para o servidor
 3. Configurar chave ssh para remover necessidade de senha
 4. Passar arquivos do CMS para servidor na uff 
 5. Configurar CMS para rodar dentro da rede da uff
@@ -36,7 +36,6 @@ Passo a passo:
 8. Configurar Acesso geral de fora da rede da uff 
 
 ## 1. Explicar o que é cada ferramenta utilizada aqui
-- Jumpbox: Servico intermediario utilizado para acessa uma rede interna
 - ssh: ferramenta para acessar remotamente computadores
 - Pocketbase: cms feito em go, utiliza o banco em arquivo SQLite
 - SQLlite: banco em arquivos que não precisamos subir infra estrutura
@@ -45,33 +44,24 @@ Passo a passo:
 - systemd: explicar o que é e cm funciona 
 - nginx: gateway de entrada 
 
-## 2. Configurar ssh para utilizar jumpbox automaticamente
-Criar arquivo ~/.ssh/config:
-
-Host uff-jumpbox
-    HostName 200.156.91.194
-    Port 2288
-    User tiagoespanha
+## 2. Configurar alias ssh para o servidor
+O acesso equivale a `ssh -l tespanha -p 2289 200.156.91.194`. Criar arquivo ~/.ssh/config:
 
 Host uff
-    HostName 192.168.1.67
-    User seta
-    ProxyJump uff-jumpbox
+    HostName 200.156.91.194
+    Port 2289
+    User tespanha
+    IdentityFile ~/.ssh/tiagoespanhauff
 
 ## 3. Configurar chave ssh para remover necessidade de senha
-ssh-copy-id -i ~/.ssh/tiagoespanhauff.pub sossego
+ssh-copy-id -i ~/.ssh/tiagoespanhauff.pub uff
 colocar senha
-agora pode logar diretamente via ssh sossego
-
-repetir o processo para acesso final
-ssh-copy-id -i ~/.ssh/tiagoespanhauff.pub seta-uff
+agora pode logar diretamente via ssh uff
 
 ## 4.  Passar arquivos do CMS para servidor na uff 
 
 - no servidor, criar pasta
-mkdir ~/ehealth
-cd ehealth
-mkdir ~/cms
+mkdir -p ~/ehealth/cms
 
 - Localmente
 Rodar comando para migrar arquivos do pocketbase (importante checar se está no mesmo tipo de arquitetura rodando o comando  uname -m)
@@ -88,15 +78,15 @@ make cms/remote/uff/start localmente ou
 ~/ehealth/cms/pocketbase serve --http='0.0.0.0:8090' dentro do servidor
 
 Com isso, já deve ser possível acessar o sistema dentro da rede da uff. 
-Dentro do servidor jumpbox (sossego) ou dentro do proprio servidor da uff, rode o comando:
-curl http://192.168.1.67:8090/api/collections/members/records
+Dentro do servidor (ssh uff), rode o comando:
+curl http://localhost:8090/api/collections/members/records
 deve retornar uma lista de membros
 
 ## 6. Tunnel 
 
 Explicar o que é um tunnel
-explicar que 192.168.1.67 é o endereco interno
-ssh -L 8090:192.168.1.67:8090 uff-jumpbox
+ssh -N -L 8090:localhost:8090 uff
+Depois abra http://localhost:8090/_/
 Esse comando também existe no makefile como make cms/remote/uff/tunnel
 
 ## 7. Configurar CMS de forma resciliente 
